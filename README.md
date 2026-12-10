@@ -42,6 +42,8 @@ macOS, an AppImage on Linux. The build is unsigned and uses the default icon.
 - **Import**: "Import files", paste a path, or drop files on the window.
 - **Timeline**: drag a card onto a track or double-click it. Drag clips to move,
   drag their edges to trim, `S` splits at the playhead, `Delete` removes.
+  "Move to start" sends the selected clips to 00:00 on their track; clips in
+  the way slide later to make room.
   "Ripple" makes deletes, trims and inserts slide the later clips.
   M / H / L on a track = mute, hide, lock.
 - **Audio**: audio files (mp3, wav, m4a, flac, ogg...) go on A1/A2 and video

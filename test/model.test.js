@@ -5,12 +5,14 @@ import { History } from '../shared/history.js';
 import {
   addClip,
   addMedia,
+  canMoveToStart,
   clipAt,
   createProject,
   deleteClips,
   findClip,
   getTrack,
   moveClip,
+  moveToStart,
   projectDuration,
   setFormat,
   splitAt,
@@ -92,6 +94,55 @@ test('free mode: delete leaves a gap and moves land in the nearest free slot', (
   moveClip(project, a, 'V2', 1 * S);
   assert.deepEqual(spans(project, 'V2'), [[1, 5, 0]]);
   assert.deepEqual(validate(project), []);
+});
+
+test('move to start: a split piece goes to zero and the clips ahead make room', () => {
+  for (const rippleMode of [false, true]) {
+    const project = projectWith(10);
+    project.rippleMode = rippleMode;
+    const a = addClip(project, { mediaId: 'm0', trackId: 'V1' });
+    const b = splitClip(project, a, 6 * S);
+    splitClip(project, b, 8 * S);
+    assert.equal(canMoveToStart(project, [a]), false, 'already first');
+    assert.equal(canMoveToStart(project, [b]), true);
+    moveToStart(project, [b]);
+    assert.deepEqual(spans(project), [[0, 2, 6], [2, 8, 0], [8, 10, 8]], 'the piece after it stays put');
+    assert.equal(canMoveToStart(project, [b]), false);
+    assert.deepEqual(validate(project), []);
+  }
+});
+
+test('move to start: gaps are used up before clips are pushed', () => {
+  const project = projectWith(4, 2, 2);
+  const a = addClip(project, { mediaId: 'm0', trackId: 'V1', at: 3 * S });
+  addClip(project, { mediaId: 'm1', trackId: 'V1', at: 20 * S });
+  const c = addClip(project, { mediaId: 'm2', trackId: 'V1', at: 30 * S });
+  moveToStart(project, [c]);
+  assert.deepEqual(spans(project), [[0, 2, 0], [3, 7, 0], [20, 22, 0]], 'enough room already: nothing else moves');
+  moveToStart(project, [a]);
+  assert.deepEqual(spans(project), [[0, 4, 0], [4, 6, 0], [20, 22, 0]]);
+});
+
+test('move to start: several clips keep their order, each on its own track', () => {
+  const project = projectWith(2, 2, 2);
+  addClip(project, { mediaId: 'm0', trackId: 'V1' });
+  const b = addClip(project, { mediaId: 'm1', trackId: 'V1' });
+  const c = addClip(project, { mediaId: 'm2', trackId: 'V1' });
+  const over = addClip(project, { mediaId: 'm0', trackId: 'V2', at: 5 * S });
+  moveToStart(project, [c, over, b]);
+  assert.deepEqual(getTrack(project, 'V1').clips.map((x) => x.mediaId), ['m1', 'm2', 'm0']);
+  assert.deepEqual(spans(project), [[0, 2, 0], [2, 4, 0], [4, 6, 0]]);
+  assert.deepEqual(spans(project, 'V2'), [[0, 2, 0]]);
+  assert.equal(canMoveToStart(project, [b, c, over]), false);
+});
+
+test('move to start: a locked track is left alone', () => {
+  const project = projectWith(4);
+  const id = addClip(project, { mediaId: 'm0', trackId: 'V1', at: 5 * S });
+  getTrack(project, 'V1').locked = true;
+  assert.equal(canMoveToStart(project, [id]), false);
+  moveToStart(project, [id]);
+  assert.deepEqual(spans(project), [[5, 9, 0]]);
 });
 
 test('ripple mode: delete, trim and insert keep the track packed', () => {
