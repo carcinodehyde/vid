@@ -310,6 +310,42 @@ export function moveClip(project, clipId, trackId, desiredBegin) {
   return true;
 }
 
+// Whether moveToStart() would change anything: false when the clips are all
+// locked or already lead their tracks.
+export function canMoveToStart(project, clipIds) {
+  const ids = new Set(clipIds);
+  return project.tracks.some((track) => {
+    if (track.locked) return false;
+    let at = 0;
+    for (const clip of track.clips.filter((c) => ids.has(c.id))) {
+      if (clip.begin !== at) return true;
+      at = clip.end;
+    }
+    return false;
+  });
+}
+
+// Move clips to time zero, each on its own track; several on one track keep
+// their order. Clips in the way slide later, only as far as they must, which
+// uses up the gap the moved clips left: whatever came after them stays put.
+export function moveToStart(project, clipIds) {
+  const ids = new Set(clipIds);
+  const place = (clip, begin) => {
+    clip.end += begin - clip.begin;
+    clip.begin = begin;
+    return clip.end;
+  };
+  for (const track of project.tracks) {
+    const moved = track.clips.filter((c) => ids.has(c.id));
+    if (track.locked || !moved.length) continue;
+    const others = track.clips.filter((c) => !ids.has(c.id));
+    let at = 0;
+    for (const clip of moved) at = place(clip, at);
+    for (const clip of others) at = place(clip, Math.max(clip.begin, at));
+    sortTrack(track);
+  }
+}
+
 // A video clip whose sound is still attached and can be split off.
 export function canDetachAudio(project, clipId) {
   const found = findClip(project, clipId);
