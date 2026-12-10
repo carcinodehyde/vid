@@ -233,6 +233,43 @@ async function main() {
     await cdp.run('vid.store.history.redo()');
     check('undo and redo restore the split', afterUndo === 1 && (await cdp.run('return T.clips()')) === 2);
 
+    // Zoomed right in and scrolled away, so the clip really is far from zero.
+    const sentToStart = await cdp.run(`
+      const button = document.getElementById('move-to-start');
+      const zoom = vid.store.pxPerSec;
+      const steps = vid.store.history.undoStack.length;
+      const right = vid.model.getTrack(vid.store.project, 'V1').clips[1].id;
+      vid.store.select([]);
+      const idle = button.disabled;
+      vid.store.setZoom(600);
+      document.getElementById('tl-scroll').scrollLeft = 1200;
+      vid.store.select([right]);
+      const ready = !button.disabled;
+      button.click();
+      await T.frames(2);
+      const clips = vid.model.getTrack(vid.store.project, 'V1').clips;
+      const out = {
+        idle,
+        ready,
+        first: clips[0].id === right && clips[0].begin === 0 && clips[1].begin === clips[0].end,
+        drawnAt: document.querySelector('#tl-lanes .clip[data-id="' + right + '"]').style.left,
+        scrollLeft: document.getElementById('tl-scroll').scrollLeft,
+        done: button.disabled,
+        steps: vid.store.history.undoStack.length - steps,
+        problems: vid.model.validate(vid.store.project).length,
+      };
+      vid.store.history.undo();
+      vid.store.setZoom(zoom);
+      out.undone = vid.model.getTrack(vid.store.project, 'V1').clips[1].id === right;
+      return out;
+    `);
+    check(
+      'move to start sends the split clip to 00:00 as one undo step',
+      JSON.stringify(sentToStart) ===
+        JSON.stringify({ idle: true, ready: true, first: true, drawnAt: '0px', scrollLeft: 0, done: true, steps: 1, problems: 0, undone: true }),
+      JSON.stringify(sentToStart),
+    );
+
     // 3. Aspect ratio -----------------------------------------------------
     await cdp.run(`
       const select = document.getElementById('aspect');

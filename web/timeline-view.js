@@ -6,10 +6,12 @@ import {
   addClip,
   allClips,
   canDetachAudio,
+  canMoveToStart,
   deleteClips,
   detachAudio,
   findClip,
   moveClip,
+  moveToStart,
   setTrackFlag,
   splitAt,
   trackKind,
@@ -319,6 +321,13 @@ export function initTimeline(store) {
       const ids = [...store.selection];
       store.history.commit('Delete', (p) => deleteClips(p, ids));
     },
+    toStart() {
+      // Send the selected clips to 00:00, and show where they went.
+      const ids = [...store.selection];
+      if (!canMoveToStart(store.project, ids)) return;
+      store.history.commit('Move to start', (p) => moveToStart(p, ids));
+      scroll.scrollLeft = 0;
+    },
     detach() {
       // Move the sound of the selected video clips onto an audio track.
       const ids = [...store.selection].filter((id) => canDetachAudio(store.project, id));
@@ -339,6 +348,7 @@ export function initTimeline(store) {
 
   $('split').addEventListener('click', actions.split);
   $('delete').addEventListener('click', actions.remove);
+  $('move-to-start').addEventListener('click', actions.toStart);
   $('detach').addEventListener('click', actions.detach);
   $('zoom-fit').addEventListener('click', actions.zoomFit);
   $('ripple').addEventListener('change', (event) => {
@@ -366,6 +376,7 @@ export function initTimeline(store) {
   function renderToolbar() {
     $('ripple').checked = store.project.rippleMode;
     $('delete').disabled = store.selection.size === 0;
+    $('move-to-start').disabled = !canMoveToStart(store.project, [...store.selection]);
     $('detach').disabled = ![...store.selection].some((id) => canDetachAudio(store.project, id));
   }
 
